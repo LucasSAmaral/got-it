@@ -1,4 +1,5 @@
 import { supabase } from '../../lib/supabase'
+import { fetchAllInParts } from '../../lib/pagination'
 import { sortSeriesByTitle, summarizeSeries, type SeriesSummary } from '../../lib/series'
 import type { Edition } from '../../types/catalog'
 import { NetworkError, withinTimeout } from '../collection/api'
@@ -67,17 +68,23 @@ interface RawSeriesListRow {
 /**
  * Todas as séries com pelo menos uma edição (`editions!inner` descarta as que ficaram sem edição), já
  * resumidas e em ordem alfabética. Mesma ideia de `fetchSeries`: a RLS de `copies` só devolve os seus.
+ * Em partes de 1000 séries (o limite do PostgREST vale para as séries; as edições embutidas não contam).
  * Sem resposta do servidor lança `NetworkError` (a página cai para as suas, a partir da coleção).
  */
 export async function fetchSeriesList(): Promise<SeriesSummary[]> {
   return withinTimeout(SERIES_TIMEOUT_MS, async (signal) => {
-    const { data, error, status } = await supabase
-      .from('works')
-      .select('id, title, total_volumes, completed, editions!inner(title, volume, series_position, cover_url, copies(id))')
-      .abortSignal(signal)
-      .retry(false)
-    if (error) throw status === 0 ? new NetworkError(error.message) : error
-    const rows = (data ?? []) as unknown as RawSeriesListRow[]
+    const rows = await fetchAllInParts(async (from, to) => {
+      const { data, error, status } = await supabase
+        .from('works')
+        .select('id, title, total_volumes, completed, editions!inner(title, volume, series_position, cover_url, copies(id))')
+        // Ordem estável entre as partes; a alfabética é feita aqui (`sortSeriesByTitle`, como se lê em português).
+        .order('id')
+        .range(from, to)
+        .abortSignal(signal)
+        .retry(false)
+      if (error) throw status === 0 ? new NetworkError(error.message) : error
+      return (data ?? []) as unknown as RawSeriesListRow[]
+    })
     return sortSeriesByTitle(
       rows.map(({ editions, ...work }) =>
         summarizeSeries({

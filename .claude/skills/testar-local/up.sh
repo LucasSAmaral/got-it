@@ -42,11 +42,13 @@ if [[ "${1:-}" != "--sem-seed" ]]; then
   echo "Seed aplicado (admin e leitor; ver seed.sql)"
 fi
 
+# PGRST_DB_MAX_ROWS: o mesmo corte de 1000 linhas por resposta do Supabase (Settings → API → Max rows).
 docker run -d --name "$REST" --network "$NET" -p "127.0.0.1:$REST_PORT:3000" \
   -e PGRST_DB_URI="postgres://authenticator:authenticator@$DB:5432/postgres" \
   -e PGRST_DB_SCHEMAS=public \
   -e PGRST_DB_ANON_ROLE=anon \
   -e PGRST_JWT_SECRET="$JWT_SECRET" \
+  -e PGRST_DB_MAX_ROWS=1000 \
   postgrest/postgrest >/dev/null
 
 for _ in $(seq 1 40); do

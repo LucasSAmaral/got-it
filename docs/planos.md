@@ -78,6 +78,42 @@ O Lucas quer evitar gastos por enquanto (2026-11-02); doações pagariam custos 
 - **Séries, próximos passos** (ideias, não decididas): busca por autor via `works.authors`; no "Eu tenho?", "você não tem esta edição, mas tem outras da série".
 - **Seguir série explícito** (evolução da listagem de séries): hoje "sigo" é derivado (tenho exemplar). Depois: tabela `follows` com RLS como a de `copies`, botão na página da série, já marcado nas séries em que tem exemplar; cobre seguir antes do primeiro número e deixar de seguir. No celular, a barra inferior já tem Início, Coleção, Eu tenho? e "Mais" (2026-10-27): itens novos entram no "Mais".
 
+## Importação do catálogo da Panini (planejado, 2026-12-05)
+
+**Por quê:** o HQ Tracker (app parecido, apresentado no grupo da Lazarus em 2026-12-05) começou com ~13,8 mil edições puxadas das listas das editoras e só depois abriu para a comunidade. O Tem esse? tem 164 edições (128 da Panini), e o catálogo vazio é o ponto fraco dele: quem chega cadastra tudo à mão. A ideia é a mesma carga inicial, começando pela Panini (a editora de que o Lucas mais compra), sem mudar o modelo colaborativo.
+
+**O que a fonte oferece (medido em 2026-12-05):**
+- `https://panini.com.br/sitemap.xml` lista 5.371 páginas de produto (loja Magento). O `robots.txt` libera as páginas de produto e bloqueia só busca, filtros e carrinho. Os termos de uso não foram lidos.
+- Cada página tem um JSON-LD `Product` com `isbn`, `name`, `sku`, preço e imagem, e uma tabela (`td[data-th]`) com Autores, Ano e Mês de publicação, Páginas, Encadernação, **Coleção**, Tipo de publicação e **Conteúdo original** (as histórias contidas, ex.: "Fables (2002) 11-18").
+- Amostra aleatória de 80 produtos: 71 com ISBN válido (89%, todos 978); os sem ISBN são álbuns de figurinhas, kits, assinaturas e algumas reimpressões. Coleção em 78 de 80, Conteúdo original em 30. Anos quase todos de 2024 a 2027: **a loja é o catálogo em venda, não o histórico** (o Berserk de 2014 não está lá).
+- Das 128 edições da Panini no Tem esse?, 53 foram achadas na loja com ISBN idêntico (piso: o cruzamento por nome não achou vários títulos) e nenhuma com dado conflitante, exceto um caso de gráfica (abaixo).
+- Capa: JPEG 600×900, ~70 KB (`/media/catalog/product/...` no sitemap; `og:image` aponta para uma CDN).
+
+**Decidido (Lucas, 2026-12-05):**
+- **Capas copiadas para o bucket `covers`**, não apontadas para o site da Panini: produto esgotado sai da loja e a capa sumiria do app; a Panini pode bloquear o uso das imagens em outro site; e apontar para lá mandaria o IP de quem usa o app para a Panini (teria que entrar em `/privacidade`). Mesmo formato das capas de usuário (`COVER_MAX_SIDE` 800, `COVER_QUALITY` 0,82, JPEG).
+- **Não passar do storage gratuito** (1 GB no plano free). Em 2026-12-05 o bucket tinha 162 capas, 8 MB (média 51 KB). Estimativa: ~4 mil capas × 50 a 70 KB ≈ 200 a 280 MB. **Teto do script: o bucket inteiro não passa de 500 MB**, para sobrar espaço para os usuários e para outras editoras (13 mil edições, o tamanho do HQ Tracker, dariam ~650 MB: aí será preciso capa menor ou plano pago). O script soma o que já existe antes de começar e para no teto.
+- **O ISBN que vale é o impresso no gibi** (é o que o scanner lê). Às vezes ele difere do ISBN oficial: a Saga do Batman Vol. 4 tem `9785259532816` impresso e a Panini anuncia `9786525953281` (confirmado pelo Lucas). Por isso a importação nunca altera edição existente e não cria edição com mesma série e mesmo volume de uma existente: esses casos vão para uma lista de conflitos revisada à mão. Coluna de ISBNs alternativos só se esses casos ficarem frequentes.
+
+**Antes de importar, no app (bloqueia a importação):**
+1. ~~**Listagem de séries** e **sugestões de série e de editora** cortavam em 1000~~: feito em 2026-12-05 (busca em partes, `fetchAllInParts`; provado no `testar-local` com 1501 séries). Paginar no servidor exigiria levar `groupSeries` para SQL; depois da importação, medir o tamanho da resposta da listagem no celular e só então decidir.
+2. A lista do admin (`search_editions`) e os resultados de busca também cortam em 1000. É aceitável, porque são buscas, mas fica registrado.
+
+**Etapas:**
+1. **Baixar** (script local, versionado em `scripts/import-panini/`, sem dependência nova no `package.json`): ler o sitemap, baixar cada produto com 1 pedido por segundo (~1h30) e salvar o bruto em JSON, fora do repositório. Dá para retomar de onde parou.
+2. **Filtrar e mapear** (gera um JSON revisável e um relatório):
+   - fica fora: sem ISBN válido (checksum), kits, assinaturas, packs, álbuns de figurinhas e cromos;
+   - `isbn13` ← `isbn`; `title` ← `name`; `volume` ← número do nome ("Vol. 4/60" → 4, "Witch Watch 05" → 5); `publisher` ← a mesma grafia já usada no catálogo ("Panini"); `format` ← Encadernação/Tipo; `year` ← Ano de publicação;
+   - `works.authors` ← Autores (abre caminho para a busca por autor);
+   - **sinopse da Panini não entra** (tem direito autoral; ver "Sinopse" em `docs/funcionalidades.md`);
+   - Conteúdo original fica guardado no JSON para quando houver "histórias contidas" (ideia vista no HQ Tracker, não decidida).
+3. **Séries:** a partir de "Coleção", limpando sufixos ("INVENCIVEL - 1", "BAKUON RETTOU #01", "N.1"), com a grafia do nome do produto (a Coleção vem em maiúsculas). Ligar a uma série existente pelo nome (mesma regra de `works_title_key`). O Lucas revisa só as séries que caem numa já existente e as suspeitas apontadas pelo relatório; o resto se corrige depois no admin.
+4. **Conflitos:** ISBN que já existe fica como está (dados da comunidade), e só ganha capa se não tiver nenhuma; mesma série e volume com outro ISBN vai para a lista de conflitos. Capa variante tem ISBN próprio e entra como outra edição no mesmo número, como já acontece.
+5. **Capas:** baixar, reduzir com as mesmas regras de `src/lib/image.ts` (pelo Chromium do Playwright, que o `testar-local` já usa, sem instalar biblioteca de imagem) e enviar ao bucket com a sessão do admin (o Lucas digita a senha na hora; nada de chave `service_role` em arquivo). Respeita o teto de 500 MB.
+6. **Banco**, pela skill `aplicar-migracao`: uma migração cria a coluna de origem (`editions.import_batch`, para saber o que veio da importação e poder desfazer: apagar só o lote que não tiver exemplar, desejo, nota nem chegada), e outra insere séries e edições já apontando para as capas do bucket. São ~4 mil linhas (~1 MB de SQL). **Exceção à skill, decidida pelo Lucas em 2026-12-05:** a migração de dados é gerada pelo script e versionada em `supabase/migrations/` como as outras, mas **o Lucas cola no SQL Editor do painel do Supabase**, em vez de o Claude aplicar pelo plugin: pelo plugin o SQL inteiro passaria pelo contexto do Claude (centenas de milhares de tokens só para copiar dados). O Claude inspeciona o arquivo por amostra e confere as contagens depois. Mudança de schema (a coluna de origem) continua pelo caminho normal da skill. Testar antes no `testar-local`, que aplica todas as migrações. Trabalho na branch `catalogo-panini` (paginação primeiro, importação depois), que vai para o `main` pela `publicar-versao` quando estiver pronta.
+7. **Conferir:** contagens antes e depois, uma amostra de edições no app (scanner e "Eu tenho?" achando a edição importada, página da série com os "Não tenho"), uso do storage em Settings → Usage.
+
+**Em aberto:** se entra tudo (Turma da Mônica, Disney, mangás) ou só parte (o app é para HQs, encadernados, importados e mangás: a sugestão é entrar tudo que tem ISBN, menos os itens fora do escopo da etapa 2); se repetir a raspagem de tempos em tempos para os lançamentos (o "Lançamentos" do HQ Tracker), o que exige manutenção quando o site muda; e outras editoras depois (cada uma é um raspador novo, e o storage passa a pesar).
+
 ## Ideias para quando o app tiver outros usuários
 
 Conversa de 2026-10-07; nenhuma decidida. Dependem de mais gente usando o app (cadastro aberto desde 2026-10-29), de um admin de verdade e de resolver os limites de 1000:
@@ -130,7 +166,7 @@ Fica fora por enquanto: perfil público, listas de troca e venda, equivalência 
   3. **Plano grátis do Supabase:** olhar Settings → Usage depois de um pico; o storage das capas é o que deve pesar primeiro.
   - **Medir de onde vêm os cadastros:** divulgar um grupo por vez, anotar a data e comparar com a data de criação das contas (consulta só de leitura: `auth.users` com `left join copies`, contando exemplares por conta). Em 2026-11-05: além do Lucas, 6 contas e 3 com exemplares; as 3 contas de 04 e 05/11 vieram do grupo da Lazarus e 2 delas já cadastram.
 - O admin é um UUID fixo (`ADMIN_USER_ID`), não um papel de verdade — revisitar (tabela/coluna própria) quando houver mais de um editor de confiança no catálogo.
-- PostgREST devolve no máximo 1000 linhas por resposta. A lista da coleção (e a cópia offline) já busca em partes; ainda truncam em 1000 a lista do admin (`search_editions`), os resultados de busca, as sugestões de editora e a listagem de séries (1000 séries).
+- PostgREST devolve no máximo 1000 linhas por resposta. Buscam em partes (`fetchAllInParts`, `src/lib/pagination.ts`) a lista da coleção (e a cópia offline), a listagem de séries e as sugestões de editora e de série (2026-12-05, para a importação da Panini); ainda truncam em 1000 a lista do admin (`search_editions`) e os resultados de busca. O `testar-local` tem o mesmo limite (`PGRST_DB_MAX_ROWS`).
 - Capas não ficam disponíveis offline (o cartão mostra a inicial do título).
 - Tablets em pé (600 a 899 px) usam o layout de celular; a tela de escanear continua em tela cheia no desktop.
 - Detalhe do exemplar offline: dá para mostrar uma versão parcial a partir da cópia do IndexedDB (sem capa, formato, ano e preço), se fizer falta.
