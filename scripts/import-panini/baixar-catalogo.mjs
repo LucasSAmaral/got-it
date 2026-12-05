@@ -12,7 +12,7 @@ import { writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { lerArgumentos } from './comum.mjs'
-import { buscarTudo, entrar, lerEnv, perguntar } from './supabase.mjs'
+import { buscarTudo, entrarPerguntando, lerEnv } from './supabase.mjs'
 
 function opcao(argv, nome) {
   const i = argv.indexOf(nome)
@@ -32,7 +32,7 @@ async function main() {
     : {
         rest: `${env.url}/rest/v1`,
         chaveAnonima: env.chaveAnonima,
-        token: await entrar(env, await perguntar('E-mail: '), await perguntar('Senha: ', { oculto: true })),
+        token: (await entrarPerguntando(env)).token,
       }
 
   const series = await buscarTudo(acesso, 'works?select=id,title,type,authors')
