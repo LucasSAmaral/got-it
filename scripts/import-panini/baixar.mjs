@@ -16,6 +16,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as esperar } from 'node:timers/promises'
+import { duracao, lerArgumentos } from './comum.mjs'
 import { extrairProduto, lerSitemap } from './extrair.mjs'
 
 const SITEMAP_URL = 'https://panini.com.br/sitemap.xml'
@@ -25,14 +26,6 @@ const PRAZO_MS = 30_000
 const ESPERAS_RETENTATIVA_MS = [30_000, 60_000, 120_000]
 // Agente genérico, sem identificar o projeto.
 const CABECALHOS = { 'User-Agent': 'Mozilla/5.0 (compatible)', 'Accept-Language': 'pt-BR' }
-
-function lerArgumentos(argv) {
-  const iLimite = argv.indexOf('--limite')
-  const limite = iLimite >= 0 ? Number(argv[iLimite + 1]) : Infinity
-  if (iLimite >= 0 && !(limite > 0)) throw new Error('--limite precisa de um número maior que zero')
-  const posicionais = argv.filter((_, i) => i !== iLimite && i !== iLimite + 1)
-  return { pasta: posicionais[0] ?? join(homedir(), 'panini-import'), limite }
-}
 
 function urlsJaBaixadas(arquivo) {
   if (!existsSync(arquivo)) return new Set()
@@ -63,13 +56,8 @@ async function baixarPagina(url) {
   }
 }
 
-function duracao(ms) {
-  const minutos = Math.round(ms / 60_000)
-  return minutos < 60 ? `${minutos} min` : `${Math.floor(minutos / 60)} h ${minutos % 60} min`
-}
-
 async function main() {
-  const { pasta, limite } = lerArgumentos(process.argv.slice(2))
+  const { pasta, limite } = lerArgumentos(process.argv.slice(2), join(homedir(), 'panini-import'))
   mkdirSync(pasta, { recursive: true })
   const arquivoProdutos = join(pasta, 'produtos.jsonl')
   const arquivoErros = join(pasta, 'erros.jsonl')
