@@ -99,7 +99,7 @@ O Lucas quer evitar gastos por enquanto (2026-11-02); doações pagariam custos 
 2. A lista do admin (`search_editions`) e os resultados de busca também cortam em 1000. É aceitável, porque são buscas, mas fica registrado.
 
 **Etapas:**
-1. **Baixar** (script local, versionado em `scripts/import-panini/`, sem dependência nova no `package.json`): ler o sitemap, baixar cada produto com 1 pedido por segundo (~1h30) e salvar o bruto em JSON, fora do repositório. Dá para retomar de onde parou.
+1. **Baixar** (script local, versionado em `scripts/import-panini/`, sem dependência nova no `package.json`): ler o sitemap, baixar cada produto com 1 pedido por segundo (~1h30) e salvar o bruto em JSON, fora do repositório. Dá para retomar de onde parou. **Pronto:** `node scripts/import-panini/baixar.mjs` (grava em `~/panini-import/produtos.jsonl`, uma linha por produto, com JSON-LD — inclusive a marca: Planet Manga, Marvel Comics... — e a tabela de atributos, sem a sinopse; Ctrl+C e rodar de novo continua; `--limite N` para testar). A leitura das páginas fica em `extrair.mjs`, com teste no `npm test`.
 2. **Filtrar e mapear** (gera um JSON revisável e um relatório):
    - fica fora: sem ISBN válido (checksum), kits, assinaturas, packs, álbuns de figurinhas e cromos;
    - `isbn13` ← `isbn`; `title` ← `name`; `volume` ← número do nome ("Vol. 4/60" → 4, "Witch Watch 05" → 5); `publisher` ← a mesma grafia já usada no catálogo ("Panini"); `format` ← Encadernação/Tipo; `year` ← Ano de publicação;
