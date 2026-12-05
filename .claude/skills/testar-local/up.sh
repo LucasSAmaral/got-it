@@ -1,7 +1,22 @@
 #!/usr/bin/env bash
 # Sobe Postgres + PostgREST locais com o schema de supabase/migrations e os dados de seed.sql.
-# Recria do zero a cada execução (derruba o que houver antes). Uso: up.sh [--sem-seed]
+# Recria do zero a cada execução (derruba o que houver antes). Uso: up.sh [--sem-seed] [--com-importacao]
+#
+# Migrações de importação em lote (nome *_import_*_catalog*.sql, como a do catálogo da Panini) ficam de fora
+# por padrão: são uma foto de dados de produção (milhares de edições), não lógica a validar, e criam séries
+# com os mesmos nomes do seed.sql (Homem-Aranha 2099), que então falharia. --com-importacao aplica também
+# essas e dispensa o seed.
 set -euo pipefail
+
+SEM_SEED=false
+COM_IMPORTACAO=false
+for arg in "$@"; do
+  case "$arg" in
+    --sem-seed) SEM_SEED=true ;;
+    --com-importacao) COM_IMPORTACAO=true; SEM_SEED=true ;;
+    *) echo "Opção desconhecida: $arg" >&2; exit 1 ;;
+  esac
+done
 
 SKILL_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_DIR="$(cd "$SKILL_DIR/../../.." && pwd)"
@@ -27,17 +42,23 @@ done
 psql_file() { pg -f "$1" >/dev/null; }
 
 psql_file /skill/stubs.sql
+aplicadas=0
 for f in "$REPO_DIR"/supabase/migrations/*.sql; do
   name="$(basename "$f")"
+  if [[ "$name" == *_import_*_catalog*.sql && "$COM_IMPORTACAO" == false ]]; then
+    echo "Pulada (importação em lote; use --com-importacao): $name"
+    continue
+  fi
+  aplicadas=$((aplicadas + 1))
   if ! out=$(pg -f "/migrations/$name" 2>&1); then
     echo "Falhou na migração $name:" >&2
     echo "$out" >&2
     exit 1
   fi
 done
-echo "Migrações aplicadas: $(ls "$REPO_DIR"/supabase/migrations/*.sql | wc -l)"
+echo "Migrações aplicadas: $aplicadas"
 
-if [[ "${1:-}" != "--sem-seed" ]]; then
+if [[ "$SEM_SEED" == false ]]; then
   psql_file /skill/seed.sql
   echo "Seed aplicado (admin e leitor; ver seed.sql)"
 fi
