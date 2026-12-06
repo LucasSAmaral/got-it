@@ -42,6 +42,30 @@ Três níveis: **Obra** (a história), **Edição** (a versão física publicada
 
 Storage: bucket público `covers` (leitura pública, envio só de quem é de confiança desde a moderação), limitado a 1 MB e `image/jpeg` pela migração `cover_limits`. Apagar só o admin (`cover_delete_admin`): ao trocar a capa no admin, o app apaga a antiga (`removeCoverImage`) depois de salvar a edição com a nova; se falhar, só avisa no console. Remoção bloqueada pela política não dá erro no Storage (volta lista vazia), por isso o código confere o retorno. Arquivo sobrando se apaga pela API ou pelo painel, nunca com `delete` em `storage.objects` (o Supabase bloqueia e o arquivo físico ficaria).
 
+## Importações em lote
+
+`works.import_batch` e `editions.import_batch` (`20261205000000_import_batch.sql`) dizem de qual lote veio a linha; nulo é cadastro de alguém pelo app. O app não lê nem grava a coluna. Primeiro lote: `panini-2026-12`, o catálogo da loja da Panini (`20261205010000_import_panini_catalog_1.sql` a `_6`, geradas por `scripts/import-panini/gerar-migracao.mjs`; ver "Importação do catálogo da Panini" em `docs/planos.md`). Em partes porque o SQL Editor recusa ~1 MB de uma vez ("Query is too large"): a 1ª cria as séries, as outras as edições em blocos de 1.000, e a última também as capas das edições existentes. Cada parte é uma transação e pode rodar de novo sem duplicar nada; as de edições se recusam a rodar antes da das séries. A importação cria edição com `created_by` nulo, não toca em edição existente (`on conflict (isbn13) do nothing`) e só põe capa onde não havia. Série que já existia continua sem lote (o `insert` dela é `on conflict do nothing`). Aplicada pelo Lucas no SQL Editor (~1 MB de SQL no total), não pelo plugin. O `testar-local` só aplica esse tipo de migração com `up.sh --com-importacao`.
+
+Correções depois do lote, quando o site da Panini erra: `20261206000000_merge_lja_avengers.sql` junta "Vingadores/LJA" em "LJA/Vingadores" (o site dá à nº 1 um nome de série e às nºs 2 a 4 o nome invertido), e `20261206010000_rename_lja_avengers_editions.sql` põe as nºs 2 a 4 no padrão de título da nº 1 ("LJA/Vingadores 02"), decidido pelo Lucas. Rodar a parte 1 de novo recriaria "Vingadores/LJA" vazia.
+
+**Desfazer um lote** (SQL Editor; testado no `testar-local`): apaga as edições do lote que ninguém usou e depois as séries do lote que ficaram vazias. `copies` e `store_arrivals` não têm `on delete cascade`, e desejos, notas, capas na fila e denúncias têm: por isso a conferência explícita de todos, para não apagar nada que alguém já usou. As capas ficam no bucket (`covers/panini/`); apagar pela API ou pelo painel, nunca com `delete` em `storage.objects`.
+
+```sql
+begin;
+delete from public.editions e
+where e.import_batch = 'panini-2026-12'
+  and not exists (select 1 from public.copies x where x.edition_id = e.id)
+  and not exists (select 1 from public.wishes x where x.edition_id = e.id)
+  and not exists (select 1 from public.ratings x where x.edition_id = e.id)
+  and not exists (select 1 from public.store_arrivals x where x.edition_id = e.id)
+  and not exists (select 1 from public.cover_submissions x where x.edition_id = e.id)
+  and not exists (select 1 from public.edition_reports x where x.edition_id = e.id);
+delete from public.works w
+where w.import_batch = 'panini-2026-12'
+  and not exists (select 1 from public.editions e where e.work_id = w.id);
+commit;
+```
+
 ## Migrações com ordem em relação ao deploy
 
 - Aplique a de limites do bucket (`cover_limits`) só depois de publicar o app que reduz a imagem.

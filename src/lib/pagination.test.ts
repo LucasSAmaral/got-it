@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { paginate, parsePage } from './pagination'
+import { fetchAllInParts, paginate, parsePage } from './pagination'
 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1)
 
@@ -32,5 +32,43 @@ describe('paginate', () => {
 
   it('exatamente uma página cheia não cria a segunda', () => {
     expect(paginate(range(15), 1, 15).pageCount).toBe(1)
+  })
+})
+
+describe('fetchAllInParts', () => {
+  // Servidor falso: devolve o pedaço pedido de `rows`, com o `to` inclusivo como o `.range` do PostgREST.
+  const server = (rows: number[]) => {
+    const calls: [number, number][] = []
+    const fetchPart = async (from: number, to: number) => {
+      calls.push([from, to])
+      return rows.slice(from, to + 1)
+    }
+    return { fetchPart, calls }
+  }
+
+  it('junta as partes até vir uma incompleta', async () => {
+    const { fetchPart, calls } = server(range(7))
+    expect(await fetchAllInParts(fetchPart, 3)).toEqual(range(7))
+    expect(calls).toEqual([[0, 2], [3, 5], [6, 8]])
+  })
+
+  it('total múltiplo do tamanho da parte pede uma parte vazia no fim', async () => {
+    const { fetchPart, calls } = server(range(6))
+    expect(await fetchAllInParts(fetchPart, 3)).toEqual(range(6))
+    expect(calls).toHaveLength(3)
+  })
+
+  it('menos que uma parte faz um pedido só', async () => {
+    const { fetchPart, calls } = server(range(2))
+    expect(await fetchAllInParts(fetchPart)).toEqual(range(2))
+    expect(calls).toEqual([[0, 999]])
+  })
+
+  it('erro numa parte rejeita tudo', async () => {
+    const fetchPart = async (from: number) => {
+      if (from > 0) throw new Error('falhou')
+      return range(3)
+    }
+    await expect(fetchAllInParts(fetchPart, 3)).rejects.toThrow('falhou')
   })
 })

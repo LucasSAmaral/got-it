@@ -17,3 +17,21 @@ export function paginate<T>(items: readonly T[], page: number, pageSize = PAGE_S
   const start = (current - 1) * pageSize
   return { pageItems: items.slice(start, start + pageSize), page: current, pageCount }
 }
+
+/** O PostgREST devolve no máximo 1000 linhas por pedido (max-rows padrão do Supabase). */
+export const SERVER_PAGE_ROWS = 1000
+
+/**
+ * Todas as linhas de uma consulta, pedindo em partes de `SERVER_PAGE_ROWS` seguidas até vir uma parte
+ * incompleta (a última). `fetchPart` recebe o intervalo do `.range(from, to)`, que é inclusivo; a
+ * consulta precisa ter ordem estável (ex.: terminar em `.order('id')`), senão uma linha pode aparecer em
+ * duas partes e outra em nenhuma.
+ */
+export async function fetchAllInParts<T>(
+  fetchPart: (from: number, to: number) => Promise<T[]>,
+  partSize = SERVER_PAGE_ROWS,
+  from = 0,
+): Promise<T[]> {
+  const part = await fetchPart(from, from + partSize - 1)
+  return part.length < partSize ? part : [...part, ...(await fetchAllInParts(fetchPart, partSize, from + partSize))]
+}

@@ -11,7 +11,7 @@ Scripts nesta pasta (`.claude/skills/testar-local/`; rode pelo caminho completo)
 
 | Script | O que faz |
 | --- | --- |
-| `up.sh [--sem-seed]` | Recria do zero: rede docker, `postgres:16` com `stubs.sql`, todas as `supabase/migrations/*.sql` em ordem e `seed.sql`; sobe o `postgrest/postgrest`. Para na primeira migração que falhar e mostra o erro. |
+| `up.sh [--sem-seed] [--com-importacao]` | Recria do zero: rede docker, `postgres:16` com `stubs.sql`, todas as `supabase/migrations/*.sql` em ordem e `seed.sql`; sobe o `postgrest/postgrest`. Para na primeira migração que falhar e mostra o erro. Migrações de importação em lote (`*_import_*_catalog*.sql`, milhares de edições) ficam de fora por padrão, porque repetem séries do `seed.sql`; `--com-importacao` aplica também essas, sem o seed (para ver o catálogo importado nas telas). |
 | `app.sh [--sem-build]` | `npm run build` e `vite preview` em segundo plano na porta 4179. Mudou código? Rode de novo. Preview, e não outro `vite dev`, para não derrubar o dev server do Lucas. |
 | `pw.sh script.mjs` | Roda um script Node com o Playwright 1.63.0 do cache do `npx` (casa com o Chromium em `~/.cache/ms-playwright`). |
 | `screenshot.mjs` | Print de uma tela; também é o modelo para scripts de teste. |

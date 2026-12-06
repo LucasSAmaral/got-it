@@ -2,6 +2,7 @@ import { coverPathFromUrl } from '../../lib/covers'
 import { parsePrice } from '../../lib/format'
 import { shrinkCover } from '../../lib/image'
 import { isLookupableIsbn, type IsbnLookupResult } from '../../lib/isbnLookup'
+import { fetchAllInParts } from '../../lib/pagination'
 import { capitalizeSeriesTitle, parseSeriesPosition } from '../../lib/series'
 import { supabase } from '../../lib/supabase'
 import type { Edition } from '../../types/catalog'
@@ -203,11 +204,19 @@ export async function createEditionAndCopy(
   return addCopyToExistingEdition(await createEditionWithCover(edition, coverFile), form)
 }
 
-/** Editora de cada edição do catálogo (com repetição), para ordenar as sugestões pelo uso. */
+/** Editora de cada edição do catálogo (com repetição), para ordenar as sugestões pelo uso. Em partes de 1000. */
 export async function fetchCatalogPublishers(): Promise<string[]> {
-  const { data, error } = await supabase.from('editions').select('publisher').not('publisher', 'is', null)
-  if (error) throw error
-  return (data ?? []).map((row) => row.publisher as string)
+  const rows = await fetchAllInParts(async (from, to) => {
+    const { data, error } = await supabase
+      .from('editions')
+      .select('publisher')
+      .not('publisher', 'is', null)
+      .order('id')
+      .range(from, to)
+    if (error) throw error
+    return data ?? []
+  })
+  return rows.map((row) => row.publisher as string)
 }
 
 /**
@@ -215,9 +224,18 @@ export async function fetchCatalogPublishers(): Promise<string[]> {
  * (`editions!inner`): uma série órfã (ex.: criada num cadastro que falhou depois) não deve ser sugerida.
  */
 export async function fetchSeriesTitles(): Promise<string[]> {
-  const { data, error } = await supabase.from('works').select('title, editions!inner(id)').order('title')
-  if (error) throw error
-  return (data ?? []).map((row) => row.title as string)
+  const rows = await fetchAllInParts(async (from, to) => {
+    // `id` desempata (o nome é único só sem diferenciar maiúsculas) para a ordem ser estável entre as partes.
+    const { data, error } = await supabase
+      .from('works')
+      .select('title, editions!inner(id)')
+      .order('title')
+      .order('id')
+      .range(from, to)
+    if (error) throw error
+    return data ?? []
+  })
+  return rows.map((row) => row.title as string)
 }
 
 /**
