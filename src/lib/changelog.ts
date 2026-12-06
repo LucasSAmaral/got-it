@@ -15,6 +15,13 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.12.0',
+    date: '2026-12-06',
+    items: [
+      'O catálogo ganhou mais de 4 mil gibis da Panini, com capa: mangás, super-heróis, Turma da Mônica e Disney. Ao escanear um deles, os dados já vêm preenchidos, e em Séries dá para ver tudo o que saiu de cada coleção.',
+    ],
+  },
+  {
     version: '1.11.0',
     date: '2026-11-23',
     items: [
