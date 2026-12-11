@@ -117,6 +117,17 @@ O Lucas quer evitar gastos por enquanto (2026-11-02); doações pagariam custos 
 
 **Em aberto:** se repetir a raspagem de tempos em tempos para os lançamentos (o "Lançamentos" do HQ Tracker), o que exige manutenção quando o site muda; e outras editoras depois (cada uma é um raspador novo, e o storage passa a pesar).
 
+## Importação do catálogo da Mythos (em andamento, 2026-12-11)
+
+Mesmo caminho da Panini (etapas acima), lote `mythos-2026-12`, na branch `catalogo-mythos`. O catálogo tinha só 2 edições da Mythos: quase não haverá conflito, mas também não há o que cruzar para tirar as regras de formato e volume (a Panini teve 94).
+
+- **Fonte:** a loja `lojamythos.com.br` (Tray). O `mythoseditora.com.br` manda o certificado sem a cadeia intermediária e o Node recusa. O `robots.txt` libera as páginas de produto. O sitemap é um índice com um filho: 890 produtos (prioridade 1.0).
+- **A página:** JSON-LD `Product` (nome em maiúsculas, `gtin`, marca "MYTHOS EDITORA", imagem), "Ficha técnica" (código de barras), "Características" (páginas) e uma linha técnica no começo da descrição ("Capa cartão • Miolo offset 132 páginas • PB • Formato: 16 x 21 cm"), da qual só capa, cor e formato são guardados (a sinopse não). Responde em ISO-8859-1 e usa entidades como `&oacute;`.
+- **Etapa 1, baixar (pronta):** `node scripts/import-mythos/baixar.mjs` grava em `~/mythos-import/produtos.jsonl` (~15 min). O laço (ritmo, retentativa, retomada, charset pelo `Content-Type`, sitemap com índice) passou para `scripts/importacao/baixar-loja.mjs`, usado também pelo `baixar.mjs` da Panini; a leitura da página fica em `scripts/import-mythos/extrair.mjs`, com teste.
+- **Visto no teste de 20 produtos, para o mapeamento:** o Tex mensal e o Zagor usam EAN de periódico (977), repetido entre números (Tex nº 595 e 596 com `9770104324005`): pela regra da Panini, ISBN compartilhado fica fora. Alguns ISBNs são de outras editoras (`978-0-7566…`, `978-1-4012…`, da DC): erro de cadastro da loja, a conferir pelo prefixo. A loja também vende livros fora de HQ ("Meditação Transcendental") e kits/assinaturas com código falso (`9000000…`).
+- **Download completo (2026-12-11):** 888 produtos em 14 min, 0 erros, em `~/mythos-import/produtos.jsonl`. 839 com ISBN brasileiro (731 de 978-65, 108 de 978-85); o Tex mensal tem ISBN próprio em 62 de 70 números (os nºs 582 e 595–600 dividem o EAN 977). Ficam fora pelas regras: 29 códigos falsos `9000000…` (kits, assinaturas), 6 sem código ou com lixo, "As Tiras do Tex" (12 números com o mesmo ISBN), Tex Ed. Ouro 67 e 86 (mesmo ISBN americano), ISBN de outra editora e os EAN 977 restantes. Categoria da ficha: 856 "HQ'S", 8 "MANGÁ", 15 "LIVRO" e alguns promocionais e kits (proposta: só HQ e mangá). Páginas em 856 produtos; capa e formato só em ~240, então banca × encadernado vai pelas páginas, com a capa quando houver. **Próximo passo:** mapeamento e relatório (etapa 2).
+- **A decidir com o Lucas no relatório:** Júlia e Júlia Nova Série (idem Dylan Dog, Zagor) como uma série ou duas; Agatex por temporada; regra de banca × encadernado pela capa, pelo formato e pelas páginas.
+
 ## Ideias para quando o app tiver outros usuários
 
 Conversa de 2026-10-07; nenhuma decidida. Dependem de mais gente usando o app (cadastro aberto desde 2026-10-29), de um admin de verdade e de resolver os limites de 1000:
