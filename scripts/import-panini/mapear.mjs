@@ -3,6 +3,7 @@
 // As regras vêm do cruzamento com as 94 edições da Panini que já estavam no catálogo (2026-12-05).
 
 import { isValidIsbn13 } from '../../src/lib/isbn.ts'
+import { separarPorIsbn } from '../importacao/isbn-compartilhado.mjs'
 
 // Palavras que ficam minúsculas no meio do nome. A loja escreve tudo com inicial maiúscula
 // ("Frieren E A Jornada Para O Além"); o catálogo usa "Frieren e a Jornada para o Além".
@@ -129,13 +130,9 @@ export function mapearProduto(produto) {
 const chaveEdicao = ({ serie, title, volume }) => `${(serie ?? title).toLowerCase()}|${volume}`
 
 /**
- * Todos os produtos de uma vez: `{ edicoes, excluidos, repetidos }`. O mesmo ISBN em mais de um produto:
- * - se é a mesma edição (mesma série e volume, duas páginas da loja), vale o primeiro e os outros vão
- *   para `repetidos`;
- * - se são edições diferentes, todas ficam fora. Quase sempre é o EAN de revista de banca (789/977), que é
- *   do título e não do número (o número vai no código extra, que o scanner não lê); às vezes é erro da loja
- *   (35 volumes de A Espada Selvagem de Conan com o mesmo ISBN). `isbn13` é único no banco e o scanner
- *   confundiria uma com a outra: a comunidade cadastra à mão, se fizer falta.
+ * Todos os produtos de uma vez: `{ edicoes, excluidos, repetidos }`. ISBN repetido segue `separarPorIsbn`:
+ * a mesma edição em duas páginas vale uma vez; edições diferentes com o mesmo ISBN ficam todas fora (EAN de
+ * banca, ou erro da loja: 35 volumes de A Espada Selvagem de Conan com o mesmo ISBN).
  */
 export function mapearProdutos(produtos) {
   const existentes = produtos.filter(({ status }) => status === 200)
@@ -144,21 +141,12 @@ export function mapearProdutos(produtos) {
     .filter(({ motivo }) => motivo)
     .map(({ produto, motivo }) => ({ nome: produto.nome, isbn: produto.isbn, motivo, url: produto.url }))
   const aceitos = existentes.filter((produto) => !motivoExclusao(produto)).map(mapearProduto)
-  const porIsbn = Object.groupBy(aceitos, ({ isbn13 }) => isbn13)
-  const compartilhado = (isbn13) => new Set(porIsbn[isbn13].map(chaveEdicao)).size > 1
-  const unicos = aceitos.filter(({ isbn13 }) => !compartilhado(isbn13))
-  const compartilhados = aceitos
-    .filter(({ isbn13 }) => compartilhado(isbn13))
-    .map(({ title, isbn13, url }) => ({
-      nome: title,
-      isbn: isbn13,
-      motivo: 'ISBN compartilhado por edições diferentes',
-      url,
-    }))
-  const primeiroIndice = new Map(unicos.map((edicao, i) => [edicao.isbn13, i]).reverse())
-  return {
-    edicoes: unicos.filter((edicao, i) => primeiroIndice.get(edicao.isbn13) === i),
-    excluidos: [...recusados, ...compartilhados],
-    repetidos: unicos.filter((edicao, i) => primeiroIndice.get(edicao.isbn13) !== i),
-  }
+  const { unicas, compartilhadas, repetidas } = separarPorIsbn(aceitos, chaveEdicao)
+  const compartilhados = compartilhadas.map(({ title, isbn13, url }) => ({
+    nome: title,
+    isbn: isbn13,
+    motivo: 'ISBN compartilhado por edições diferentes',
+    url,
+  }))
+  return { edicoes: unicas, excluidos: [...recusados, ...compartilhados], repetidos: repetidas }
 }

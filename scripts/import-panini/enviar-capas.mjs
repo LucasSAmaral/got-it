@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Etapa 5 da importação do catálogo da Panini, envio (ver "Importação do catálogo da Panini" em docs/planos.md).
 //
-//   node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/import-panini/enviar-capas.mjs [pasta]
+//   node --experimental-strip-types --no-warnings=ExperimentalWarning scripts/import-panini/enviar-capas.mjs [pasta] [--editora mythos]
 //
-// Lê de <pasta> (padrão: ~/panini-import) o importar.json (gerar-importacao.mjs) e as capas de capas/
+// Lê de <pasta> (padrão: ~/panini-import; ~/mythos-import com --editora mythos) o importar.json (gerar-importacao.mjs) e as capas de capas/
 // (baixar-capas.mjs). Pede e-mail e senha do admin, soma o que já ocupa o Storage (buckets covers e
 // covers-pending), mostra quanto vai enviar e só começa depois de um "s". Não envia nada se o total passar do
-// teto de 500 MB. Cada capa vai para covers/panini/<isbn13>.jpg, sem sobrescrever; o que subiu fica anotado em
+// teto de 500 MB. Cada capa vai para covers/<editora>/<isbn13>.jpg (covers/panini/, covers/mythos/), sem sobrescrever; o que subiu fica anotado em
 // envios.jsonl, com a URL pública que a etapa 6 grava na edição. Pode parar e rodar de novo: o anotado é pulado.
 // Não cria nem altera edição: só arquivos no bucket.
 // Teste sem produção: `--storage <url do Storage falso> --token <qualquer> --sim` (responde "s" sozinho).
@@ -14,6 +14,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { lerEditora } from '../importacao/editoras.mjs'
 import { duracao, lerArgumentos } from './comum.mjs'
 import { cabeNoTeto, caminhoNoBucket, planejarEnvio, TETO_BYTES } from './envio.mjs'
 import { entrarPerguntando, enviarJpeg, lerEnv, listarArquivos, perguntar, renovar } from './supabase.mjs'
@@ -36,12 +37,12 @@ function lerJsonl(arquivo) {
 }
 
 async function main() {
-  const argv = process.argv.slice(2)
+  const { editora, argv } = lerEditora(process.argv.slice(2))
   const storageLocal = opcao(argv, '--storage')
   const tokenLocal = opcao(argv, '--token')
   const responderSim = argv.includes('--sim')
   const posicionais = argv.filter((valor, i) => !valor.startsWith('--') && !['--storage', '--token'].includes(argv[i - 1]))
-  const { pasta } = lerArgumentos(posicionais, join(homedir(), 'panini-import'))
+  const { pasta } = lerArgumentos(posicionais, join(homedir(), editora.pasta))
 
   const importar = JSON.parse(readFileSync(join(pasta, 'importar.json'), 'utf8'))
   const arquivoEnvios = join(pasta, 'envios.jsonl')
@@ -82,7 +83,7 @@ async function main() {
     if (sessao.renovacao && sessao.expiraEm - Date.now() < MARGEM_RENOVACAO_MS) {
       Object.assign(sessao, await renovar(env, sessao.renovacao))
     }
-    const caminho = caminhoNoBucket(isbn13)
+    const caminho = caminhoNoBucket(editora.pastaNoBucket, isbn13)
     try {
       const resultado = await enviarJpeg(acesso(), 'covers', caminho, readFileSync(join(pastaCapas, `${isbn13}.jpg`)))
       const url = `${env.url}/storage/v1/object/public/covers/${caminho}`

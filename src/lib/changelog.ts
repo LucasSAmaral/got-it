@@ -15,6 +15,13 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.13.0',
+    date: '2026-12-11',
+    items: [
+      'O catálogo ganhou cerca de 800 gibis da Mythos, com capa: Tex, Júlia, Dylan Dog, Zagor, Martin Mystère, Hellboy, Juiz Dredd e os Omnibus. Ao escanear um deles, os dados já vêm preenchidos.',
+    ],
+  },
+  {
     version: '1.12.0',
     date: '2026-12-06',
     items: [
