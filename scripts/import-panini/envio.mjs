@@ -5,7 +5,7 @@
 export const TETO_BYTES = 500 * 1024 * 1024
 
 /** Caminho no bucket `covers`: uma pasta para o lote (fácil de achar e de desfazer) e nome fixo por ISBN (dá para retomar). */
-export const caminhoNoBucket = (isbn13) => `panini/${isbn13}.jpg`
+export const caminhoNoBucket = (pastaNoBucket, isbn13) => `${pastaNoBucket}/${isbn13}.jpg`
 
 /**
  * `{ aEnviar, semCapaLocal, jaEnviados }` para as edições de importar.json que ganham capa: as que serão criadas e

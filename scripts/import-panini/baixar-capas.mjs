@@ -2,9 +2,9 @@
 // Etapa 5 da importação do catálogo da Panini, parte local (ver "Importação do catálogo da Panini" em docs/planos.md).
 //
 //   .claude/skills/testar-local/pw.sh --experimental-strip-types --no-warnings=ExperimentalWarning \
-//     scripts/import-panini/baixar-capas.mjs [pasta] [--limite N]
+//     scripts/import-panini/baixar-capas.mjs [pasta] [--limite N] [--editora mythos]
 //
-// Lê <pasta>/produtos.jsonl (gerado por baixar.mjs; padrão: ~/panini-import), baixa a capa de cada
+// Lê <pasta>/produtos.jsonl (gerado por baixar.mjs; padrão: ~/panini-import; ~/mythos-import com --editora mythos), baixa a capa de cada
 // produto com ISBN válido, 1 pedido por segundo (~1h15 para ~4.500 capas), e a reduz com as regras do
 // app (`fitWithin` e `COVER_QUALITY` de src/lib/image.ts), mas com lado maior de 600 px, no Chromium do Playwright,
 // o mesmo canvas que o app usa no navegador, sem biblioteca de imagem. Grava em <pasta>:
@@ -24,6 +24,7 @@ import { join } from 'node:path'
 import { setTimeout as esperar } from 'node:timers/promises'
 import { COVER_QUALITY, fitWithin } from '../../src/lib/image.ts'
 import { selecionarCapas } from './capas.mjs'
+import { lerEditora } from '../importacao/editoras.mjs'
 import { duracao, lerArgumentos } from './comum.mjs'
 
 const INTERVALO_MS = 1000
@@ -97,7 +98,8 @@ const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
 async function main() {
   if (!process.env.PLAYWRIGHT_DIR) throw new Error('Rode pelo .claude/skills/testar-local/pw.sh (ver o começo do arquivo)')
   const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_DIR)
-  const { pasta, limite } = lerArgumentos(process.argv.slice(2), join(homedir(), 'panini-import'))
+  const { editora, argv } = lerEditora(process.argv.slice(2))
+  const { pasta, limite } = lerArgumentos(argv, join(homedir(), editora.pasta))
   const pastaCapas = join(pasta, 'capas')
   mkdirSync(pastaCapas, { recursive: true })
   const arquivoCapas = join(pasta, 'capas.jsonl')

@@ -1,0 +1,38 @@
+// O que muda de uma editora para outra nas etapas 3 a 6 (séries, conflitos, capas e migração), cujos scripts
+// ficam em scripts/import-panini/ e servem às duas importações. A editora vem de `--editora <chave>`; sem a
+// opção, Panini, para os comandos já registrados em docs/planos.md continuarem valendo. Teste em
+// editoras.test.mjs.
+
+export const EDITORAS = {
+  panini: {
+    nome: 'Panini',
+    pasta: 'panini-import',
+    lote: 'panini-2026-12',
+    pastaNoBucket: 'panini',
+    // Data no nome das migrações de dados (`<data>01<parte>00_import_<chave>_catalog_<n>.sql`).
+    dataMigracao: '20261205',
+  },
+  mythos: {
+    nome: 'Mythos',
+    pasta: 'mythos-import',
+    lote: 'mythos-2026-12',
+    pastaNoBucket: 'mythos',
+    dataMigracao: '20261211',
+  },
+}
+
+/**
+ * Tira `--editora <chave>` de `argv` e devolve `{ editora, argv }`, com `editora.chave` e o resto dos
+ * argumentos para `lerArgumentos` e as opções de cada script.
+ */
+export function lerEditora(argv) {
+  const i = argv.indexOf('--editora')
+  const chave = i < 0 ? 'panini' : argv[i + 1]
+  if (!EDITORAS[chave]) throw new Error(`--editora precisa ser uma de: ${Object.keys(EDITORAS).join(', ')}`)
+  return { editora: { chave, ...EDITORAS[chave] }, argv: i < 0 ? argv : argv.filter((_, j) => j !== i && j !== i + 1) }
+}
+
+/** Nome do arquivo da parte `n` (1, 2...) da migração de dados: um minuto depois da outra, para ficarem em ordem. */
+export function nomeDaParte(editora, n) {
+  return `${editora.dataMigracao}01${String(n - 1).padStart(2, '0')}00_import_${editora.chave}_catalog_${n}.sql`
+}

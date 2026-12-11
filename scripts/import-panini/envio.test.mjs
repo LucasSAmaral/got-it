@@ -3,7 +3,7 @@ import { cabeNoTeto, caminhoNoBucket, planejarEnvio, TETO_BYTES } from './envio.
 
 describe('caminhoNoBucket', () => {
   it('pasta do lote e nome fixo por ISBN', () => {
-    expect(caminhoNoBucket('9786559602223')).toBe('panini/9786559602223.jpg')
+    expect(caminhoNoBucket('panini', '9786559602223')).toBe('panini/9786559602223.jpg')
   })
 })
 
