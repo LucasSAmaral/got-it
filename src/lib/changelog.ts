@@ -15,6 +15,13 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.14.0',
+    date: '2026-12-23',
+    items: [
+      'O catálogo ganhou mais de 200 gibis da Pipoca & Nanquim, com capa: Shigurui, Blueberry, Incal, Tartarugas Ninja, Druuna, Junji Ito e os álbuns europeus. Ao escanear um deles, os dados já vêm preenchidos.',
+    ],
+  },
+  {
     version: '1.13.0',
     date: '2026-12-11',
     items: [
