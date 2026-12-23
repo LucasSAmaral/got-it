@@ -10,7 +10,7 @@ describe('lerEditora', () => {
   })
 
   it('editora desconhecida é erro', () => {
-    expect(() => lerEditora(['--editora', 'abril'])).toThrow(/panini, mythos, pipoca-nanquim/)
+    expect(() => lerEditora(['--editora', 'abril'])).toThrow(/panini, mythos, pipoca-nanquim, jbc, panini-novidades/)
   })
 })
 
@@ -23,6 +23,17 @@ describe('pipoca-nanquim', () => {
       pastaNoBucket: 'pipoca-nanquim',
     })
     expect(nomeDaParte(lerEditora(['--editora', 'pipoca-nanquim']).editora, 1)).toBe('20261223010000_import_pipoca_nanquim_catalog_1.sql')
+  })
+})
+
+describe('jbc e panini-novidades', () => {
+  it('saem no mesmo dia, com as novidades da Panini depois da JBC', () => {
+    const jbc = lerEditora(['--editora', 'jbc']).editora
+    const novidades = lerEditora(['--editora', 'panini-novidades']).editora
+    expect(jbc).toMatchObject({ nome: 'JBC', pasta: 'jbc-import', lote: 'jbc-2026-12', pastaNoBucket: 'jbc', recortarMoldura: true })
+    expect(novidades).toMatchObject({ nome: 'Panini', lote: 'panini-2026-12-novidades', pastaNoBucket: 'panini' })
+    expect(nomeDaParte(jbc, 2)).toBe('20261224010100_import_jbc_catalog_2.sql')
+    expect(nomeDaParte(novidades, 1)).toBe('20261224020000_import_panini_novidades_catalog_1.sql')
   })
 })
 

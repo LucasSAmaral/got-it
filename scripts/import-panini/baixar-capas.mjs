@@ -23,7 +23,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as esperar } from 'node:timers/promises'
 import { COVER_QUALITY, fitWithin } from '../../src/lib/image.ts'
-import { selecionarCapas } from './capas.mjs'
+import { areaSemMoldura, selecionarCapas } from './capas.mjs'
 import { lerEditora } from '../importacao/editoras.mjs'
 import { duracao, lerArgumentos } from './comum.mjs'
 
@@ -63,14 +63,27 @@ async function baixarImagem(url) {
 /**
  * Reduz a imagem como `shrinkCover` (src/lib/image.ts): fundo branco (JPEG não tem transparência),
  * suavização alta e JPEG na qualidade do app. Em duas idas à página porque o tamanho final vem do
- * `fitWithin` do app, que roda aqui no Node.
+ * `fitWithin` do app, que roda aqui no Node. Com `recortar` (editora com `recortarMoldura`, a JBC), tira
+ * antes a moldura de cor lisa em volta da capa (`areaSemMoldura` de capas.mjs, rodando no Chromium).
  */
-async function reduzir(pagina, bytes) {
-  const { largura, altura } = await pagina.evaluate(async (base64) => {
-    const resposta = await fetch(`data:application/octet-stream;base64,${base64}`)
-    window.capa = await createImageBitmap(await resposta.blob())
-    return { largura: window.capa.width, altura: window.capa.height }
-  }, bytes.toString('base64'))
+async function reduzir(pagina, bytes, recortar) {
+  const { largura, altura, recorte } = await pagina.evaluate(
+    async ({ base64, recortar, fonteDaArea }) => {
+      const resposta = await fetch(`data:application/octet-stream;base64,${base64}`)
+      window.capa = await createImageBitmap(await resposta.blob())
+      const { width, height } = window.capa
+      window.area = { x: 0, y: 0, largura: width, altura: height }
+      if (recortar) {
+        const canvas = new OffscreenCanvas(width, height)
+        const contexto = canvas.getContext('2d')
+        contexto.drawImage(window.capa, 0, 0)
+        const area = new Function(`return ${fonteDaArea}`)()(contexto.getImageData(0, 0, width, height).data, width, height)
+        if (area) window.area = area
+      }
+      return { largura: window.area.largura, altura: window.area.altura, recorte: window.area.largura !== width || window.area.altura !== height }
+    },
+    { base64: bytes.toString('base64'), recortar, fonteDaArea: areaSemMoldura.toString() },
+  )
 
   const { width, height } = fitWithin(largura, altura, LADO_MAIOR)
   const base64 = await pagina.evaluate(
@@ -82,7 +95,8 @@ async function reduzir(pagina, bytes) {
       contexto.fillStyle = '#fff'
       contexto.fillRect(0, 0, width, height)
       contexto.imageSmoothingQuality = 'high'
-      contexto.drawImage(window.capa, 0, 0, width, height)
+      const { x, y, largura, altura } = window.area
+      contexto.drawImage(window.capa, x, y, largura, altura, 0, 0, width, height)
       window.capa.close()
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', qualidade))
       const dados = new Uint8Array(await blob.arrayBuffer())
@@ -90,7 +104,7 @@ async function reduzir(pagina, bytes) {
     },
     { width, height, qualidade: COVER_QUALITY },
   )
-  return { jpeg: Buffer.from(base64, 'base64'), largura: width, altura: height }
+  return { jpeg: Buffer.from(base64, 'base64'), largura: width, altura: height, recorte }
 }
 
 const mb = (bytes) => `${(bytes / 1024 / 1024).toFixed(1)} MB`
@@ -122,13 +136,13 @@ async function main() {
       const comeco = Date.now()
       try {
         const original = await baixarImagem(imagem)
-        const { jpeg, largura, altura } = await reduzir(pagina, original)
+        const { jpeg, largura, altura, recorte } = await reduzir(pagina, original, Boolean(editora.recortarMoldura))
         if (jpeg.length > LIMITE_BUCKET_BYTES) throw new Error(`capa reduzida com ${mb(jpeg.length)}, acima do limite do bucket`)
         // Grava em arquivo temporário e renomeia: um desligamento no meio não deixa capa pela metade.
         const destino = join(pastaCapas, `${isbn13}.jpg`)
         writeFileSync(`${destino}.tmp`, jpeg)
         renameSync(`${destino}.tmp`, destino)
-        const linha = { isbn13, url, imagem, bytesOriginal: original.length, bytes: jpeg.length, largura, altura, em: new Date().toISOString() }
+        const linha = { isbn13, url, imagem, bytesOriginal: original.length, bytes: jpeg.length, largura, altura, recorte, em: new Date().toISOString() }
         appendFileSync(arquivoCapas, JSON.stringify(linha) + '\n')
         bytesAgora += jpeg.length
       } catch (erro) {

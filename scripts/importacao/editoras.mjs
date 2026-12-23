@@ -1,5 +1,5 @@
 // O que muda de uma editora para outra nas etapas 3 a 6 (séries, conflitos, capas e migração), cujos scripts
-// ficam em scripts/import-panini/ e servem às três importações. A editora vem de `--editora <chave>`; sem a
+// ficam em scripts/import-panini/ e servem a todas as importações. A editora vem de `--editora <chave>`; sem a
 // opção, Panini, para os comandos já registrados em docs/planos.md continuarem valendo. Teste em
 // editoras.test.mjs.
 
@@ -26,6 +26,25 @@ export const EDITORAS = {
     pastaNoBucket: 'pipoca-nanquim',
     dataMigracao: '20261223',
   },
+  jbc: {
+    nome: 'JBC',
+    pasta: 'jbc-import',
+    lote: 'jbc-2026-12',
+    pastaNoBucket: 'jbc',
+    dataMigracao: '20261224',
+    // A loja mostra a capa no meio de um quadrado de cor lisa: baixar-capas.mjs tira essa moldura.
+    recortarMoldura: true,
+  },
+  // O que a Panini lançou depois do primeiro lote: mesmos scripts da Panini, só as páginas novas do sitemap.
+  'panini-novidades': {
+    nome: 'Panini',
+    pasta: 'panini-novidades-import',
+    lote: 'panini-2026-12-novidades',
+    pastaNoBucket: 'panini',
+    dataMigracao: '20261224',
+    // Hora no nome das migrações: depois das da JBC, que saem no mesmo dia.
+    horaMigracao: '02',
+  },
 }
 
 /**
@@ -39,7 +58,11 @@ export function lerEditora(argv) {
   return { editora: { chave, ...EDITORAS[chave] }, argv: i < 0 ? argv : argv.filter((_, j) => j !== i && j !== i + 1) }
 }
 
-/** Nome do arquivo da parte `n` (1, 2...) da migração de dados: um minuto depois da outra, para ficarem em ordem. */
+/**
+ * Nome do arquivo da parte `n` (1, 2...) da migração de dados: um minuto depois da outra, para ficarem em ordem.
+ * A hora é 01, ou `horaMigracao` quando duas editoras saem no mesmo dia.
+ */
 export function nomeDaParte(editora, n) {
-  return `${editora.dataMigracao}01${String(n - 1).padStart(2, '0')}00_import_${editora.chave.replaceAll('-', '_')}_catalog_${n}.sql`
+  const hora = editora.horaMigracao ?? '01'
+  return `${editora.dataMigracao}${hora}${String(n - 1).padStart(2, '0')}00_import_${editora.chave.replaceAll('-', '_')}_catalog_${n}.sql`
 }
