@@ -15,6 +15,14 @@ export interface ChangelogEntry {
  */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '1.15.0',
+    date: '2026-12-23',
+    items: [
+      'O catálogo ganhou mais de 1.600 mangás da JBC, com capa: Sailor Moon, Hellsing, Bakuman, Haikyu!!, Edens Zero, Yu Yu Hakusho e muito mais. Ao escanear um deles, os dados já vêm preenchidos.',
+      'Chegaram também os lançamentos recentes da Panini, como Naruto Gold 43 a 48 e os novos números da Turma da Mônica.',
+    ],
+  },
+  {
     version: '1.14.0',
     date: '2026-12-23',
     items: [
