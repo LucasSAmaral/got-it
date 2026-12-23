@@ -10,7 +10,19 @@ describe('lerEditora', () => {
   })
 
   it('editora desconhecida é erro', () => {
-    expect(() => lerEditora(['--editora', 'abril'])).toThrow(/panini, mythos/)
+    expect(() => lerEditora(['--editora', 'abril'])).toThrow(/panini, mythos, pipoca-nanquim/)
+  })
+})
+
+describe('pipoca-nanquim', () => {
+  it('tem pasta, lote e pasta no bucket próprios', () => {
+    expect(lerEditora(['--editora', 'pipoca-nanquim']).editora).toMatchObject({
+      nome: 'Pipoca & Nanquim',
+      pasta: 'pipoca-nanquim-import',
+      lote: 'pipoca-nanquim-2026-12',
+      pastaNoBucket: 'pipoca-nanquim',
+    })
+    expect(nomeDaParte(lerEditora(['--editora', 'pipoca-nanquim']).editora, 1)).toBe('20261223010000_import_pipoca_nanquim_catalog_1.sql')
   })
 })
 

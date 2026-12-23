@@ -1,5 +1,5 @@
 // O que muda de uma editora para outra nas etapas 3 a 6 (séries, conflitos, capas e migração), cujos scripts
-// ficam em scripts/import-panini/ e servem às duas importações. A editora vem de `--editora <chave>`; sem a
+// ficam em scripts/import-panini/ e servem às três importações. A editora vem de `--editora <chave>`; sem a
 // opção, Panini, para os comandos já registrados em docs/planos.md continuarem valendo. Teste em
 // editoras.test.mjs.
 
@@ -19,6 +19,13 @@ export const EDITORAS = {
     pastaNoBucket: 'mythos',
     dataMigracao: '20261211',
   },
+  'pipoca-nanquim': {
+    nome: 'Pipoca & Nanquim',
+    pasta: 'pipoca-nanquim-import',
+    lote: 'pipoca-nanquim-2026-12',
+    pastaNoBucket: 'pipoca-nanquim',
+    dataMigracao: '20261223',
+  },
 }
 
 /**
@@ -34,5 +41,5 @@ export function lerEditora(argv) {
 
 /** Nome do arquivo da parte `n` (1, 2...) da migração de dados: um minuto depois da outra, para ficarem em ordem. */
 export function nomeDaParte(editora, n) {
-  return `${editora.dataMigracao}01${String(n - 1).padStart(2, '0')}00_import_${editora.chave}_catalog_${n}.sql`
+  return `${editora.dataMigracao}01${String(n - 1).padStart(2, '0')}00_import_${editora.chave.replaceAll('-', '_')}_catalog_${n}.sql`
 }

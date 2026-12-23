@@ -1,5 +1,5 @@
-// Download das páginas de produto de uma loja, comum às importações de catálogo (Panini, Mythos).
-// Cada loja dá a URL do sitemap e as funções puras que leem o sitemap e a página; o laço, o ritmo de
+// Download das páginas de produto de uma loja, comum às importações de catálogo (Panini, Mythos, Pipoca & Nanquim).
+// Cada loja dá a URL do sitemap (ou a própria lista de produtos) e as funções puras que leem o sitemap e a página; o laço, o ritmo de
 // 1 pedido por segundo, a retentativa e a retomada ficam aqui. Ver "Importação do catálogo da Panini"
 // em docs/planos.md.
 //
@@ -95,24 +95,33 @@ function urlsJaBaixadas(arquivo) {
   )
 }
 
+/** A lista de produtos pelo sitemap, que fica gravado em <pasta>/sitemap.xml. */
+async function listarPeloSitemap({ urlSitemap, lerSitemap, pasta }) {
+  const xmls = await baixarSitemaps(urlSitemap)
+  writeFileSync(join(pasta, 'sitemap.xml'), xmls.join('\n'))
+  return xmls.flatMap(lerSitemap)
+}
+
 /**
- * Baixa as páginas de produto de uma loja. `lerSitemap(xml)` devolve `[{ url, ... }]` (o resto vai para
- * a linha do produto, como a `imagemSitemap` da Panini); `extrairProduto(html)` devolve os dados da página.
+ * Baixa as páginas de produto de uma loja. Com sitemap, `lerSitemap(xml)` devolve `[{ url, ... }]` (o resto
+ * vai para a linha do produto, como a `imagemSitemap` da Panini). Loja sem sitemap (Pipoca & Nanquim) passa
+ * `listarProdutos({ pasta, baixarPagina, esperar })`, que devolve a mesma lista (ex.: percorrendo as
+ * listagens das categorias) no lugar de `urlSitemap` e `lerSitemap`. `extrairProduto(html)` devolve os
+ * dados da página.
  */
-export async function baixarLoja({ urlSitemap, pastaPadrao, lerSitemap, extrairProduto, argv = process.argv.slice(2) }) {
+export async function baixarLoja({ urlSitemap, pastaPadrao, lerSitemap, listarProdutos, extrairProduto, argv = process.argv.slice(2) }) {
   const { pasta, limite } = lerArgumentos(argv, pastaPadrao)
   mkdirSync(pasta, { recursive: true })
   const arquivoProdutos = join(pasta, 'produtos.jsonl')
   const arquivoErros = join(pasta, 'erros.jsonl')
 
   console.log(`Pasta: ${pasta}`)
-  const xmls = await baixarSitemaps(urlSitemap)
-  writeFileSync(join(pasta, 'sitemap.xml'), xmls.join('\n'))
-
-  const produtos = xmls.flatMap(lerSitemap)
+  const produtos = listarProdutos
+    ? await listarProdutos({ pasta, baixarPagina, esperar: () => esperar(INTERVALO_MS) })
+    : await listarPeloSitemap({ urlSitemap, lerSitemap, pasta })
   const feitas = urlsJaBaixadas(arquivoProdutos)
   const pendentes = produtos.filter(({ url }) => !feitas.has(url)).slice(0, limite)
-  console.log(`${produtos.length} produtos no sitemap, ${feitas.size} já baixados, ${pendentes.length} nesta execução`)
+  console.log(`${produtos.length} produtos na loja, ${feitas.size} já baixados, ${pendentes.length} nesta execução`)
 
   const inicio = Date.now()
   let erros = 0

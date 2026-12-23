@@ -29,4 +29,10 @@ describe('selecionarCapas', () => {
       { isbn13: '9786525953281', imagem: 'https://cdn/b.webp', url: 'https://panini.com.br/9786525953281' },
     ])
   })
+
+  it('prefere a imagemCapa (a escolhida da Pipoca & Nanquim) à imagemCdn', () => {
+    expect(
+      selecionarCapas([{ status: 200, isbn: '9786554482622', imagemCdn: 'https://x/mockup.png', imagemCapa: 'https://x/capa.jpg', url: 'u' }]),
+    ).toEqual([{ isbn13: '9786554482622', imagem: 'https://x/capa.jpg', url: 'u' }])
+  })
 })

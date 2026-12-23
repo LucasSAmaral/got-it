@@ -9,14 +9,15 @@ export function ehPlaceholder(url) {
 }
 
 /**
- * As capas a baixar, uma por ISBN (`isbn` na Panini, `gtin` na Mythos): produtos que existem (status 200), com ISBN-13 válido e foto de
+ * As capas a baixar, uma por ISBN (`isbn` na Panini e na Pipoca & Nanquim, `gtin` na Mythos), da `imagemCapa` (a escolhida
+ * pela P&N entre a principal e a galeria) ou da `imagemCdn`: produtos que existem (status 200), com ISBN-13 válido e foto de
  * verdade. Com o ISBN repetido em mais de um produto, vale o primeiro, como no arquivo. Quais delas
  * entram no catálogo é a etapa 2 (filtrar e mapear): baixar a mais custa só disco local, e o envio ao
  * bucket só leva as que entrarem.
  */
 export function selecionarCapas(produtos) {
   const candidatas = produtos
-    .map(({ status, isbn, gtin, imagemCdn, url }) => ({ status, isbn13: isbn ?? gtin, imagem: imagemCdn, url }))
+    .map(({ status, isbn, gtin, imagemCapa, imagemCdn, url }) => ({ status, isbn13: isbn ?? gtin, imagem: imagemCapa ?? imagemCdn, url }))
     .filter(({ status, isbn13, imagem }) => status === 200 && isbn13 && isValidIsbn13(isbn13) && imagem && !ehPlaceholder(imagem))
     .map(({ isbn13, imagem, url }) => ({ isbn13, imagem, url }))
   const vistos = new Set()
