@@ -129,7 +129,7 @@ export function mapearProduto(produto) {
     preVenda: produto.disponibilidade === 'PreOrder' || Boolean(atributos['Data Pré-venda']),
     url: produto.url,
   }
-  const { excluir, ...ajuste } = AJUSTES[isbn13] ?? {}
+  const { excluir: _excluir, ...ajuste } = AJUSTES[isbn13] ?? {}
   return { ...regra, ...ajuste, ajustado: Boolean(AJUSTES[isbn13]) }
 }
 
